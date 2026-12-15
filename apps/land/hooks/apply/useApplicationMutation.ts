@@ -1,7 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 
 import { END_POINT, FORM_FIELD_MAX_LENGTH } from '@/constants';
 import { apiClient } from '@/lib';
+import { getApplicationSubmissionState } from '@/lib/applicationResponse';
 import type { ApplicationForm } from '@/types';
 
 async function postApplication(body: ApplicationForm) {
@@ -14,40 +16,38 @@ async function postApplication(body: ApplicationForm) {
     );
   }
 
-  const { data } = await apiClient.post(END_POINT.APPLICATIONS, body);
+  const { data } = await apiClient.post<ApplicationSubmissionResponse>(
+    END_POINT.APPLICATIONS,
+    body
+  );
   return data;
 }
 
+type ApplicationSubmissionResponse = { success: boolean; errorMessage?: string };
+
 interface Props {
-  setIsApplySuccess: (applySuccess: boolean) => void;
-  onApplySuccess?: (application: ApplicationForm) => void;
+  onApplyResult: (state: ReturnType<typeof getApplicationSubmissionState>) => void;
+  onApplySuccess: (application: ApplicationForm) => void;
 }
 
 /**
  * 동아리를 지원합니다.
  */
-export const useApplicationMutation = ({ setIsApplySuccess, onApplySuccess }: Props) => {
-  const ApplicationPost = useMutation({
+export const useApplicationMutation = ({ onApplyResult, onApplySuccess }: Props) => {
+  const { mutate: applicationMutate, isPending } = useMutation({
     mutationFn: postApplication,
-    onSuccess: (data) => {
-      if (data.success) {
-        setIsApplySuccess(true);
-      } else {
-        setIsApplySuccess(false);
-      }
+    onSuccess: (data, application) => {
+      const state = getApplicationSubmissionState(data);
+      if (state === 'submitted') onApplySuccess(application);
+      onApplyResult(state);
     },
-    onError: () => {
-      setIsApplySuccess(false);
+    onError: (error) => {
+      const response = isAxiosError<ApplicationSubmissionResponse>(error)
+        ? error.response?.data
+        : undefined;
+      onApplyResult(getApplicationSubmissionState(response));
     },
   });
 
-  const applicationMutate = (application: ApplicationForm) => {
-    ApplicationPost.mutate(application, {
-      onSuccess: (data) => {
-        if (data.success) onApplySuccess?.(application);
-      },
-    });
-  };
-
-  return { applicationMutate, isPending: ApplicationPost.isPending };
+  return { applicationMutate, isPending };
 };

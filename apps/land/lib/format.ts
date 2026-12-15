@@ -8,15 +8,10 @@ export function formatBirth(raw: string): string {
 }
 
 /**
- * ISO 날짜 문자열을 'YYYY.MM.DD' 형식으로 변환합니다.
+ * 모집 API의 날짜 또는 시간대 없는 LocalDateTime을 YYYY.MM.DD로 표시합니다.
  * @example formatDate('2027-11-06T00:00:00') // '2027.11.06'
  */
 export function formatDate(dateString: string): string {
-  const date = new Date(dateString);
-  if (isNaN(date.getTime())) return dateString;
-
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}.${m}.${d}`;
+  const date = dateString.match(/^\d{4}-\d{2}-\d{2}(?=T|$)/)?.[0];
+  return date ? date.replaceAll('-', '.') : dateString;
 }

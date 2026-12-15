@@ -8,12 +8,12 @@ import { useState } from 'react';
 
 import { FORM_FIELD_MAX_LENGTH } from '@/constants/apply';
 import { useApplicationMutation } from '@/hooks/apply';
-import { formatBirth, saveApplicationHistory } from '@/lib';
-import type { ApplicationForm as ApplicationFormType, ApplicationType } from '@/types';
+import { formatBirth, formatDate, saveApplicationHistory } from '@/lib';
+import { getApplicationSubmissionState } from '@/lib/applicationResponse';
+import type { ApplicationForm as ApplicationFormType, RecruitmentDetailItem } from '@/types';
 
 interface Props {
-  recruitmentId: number;
-  applicationType: ApplicationType;
+  recruitment: RecruitmentDetailItem;
 }
 
 interface FormFieldProps {
@@ -48,7 +48,9 @@ function FormField({ label, required, children, currentLength, maxLength }: Form
   );
 }
 
-export default function ApplyFormSection({ recruitmentId, applicationType }: Props) {
+export default function ApplyFormSection({ recruitment }: Props) {
+  const { id: recruitmentId, applicationType } = recruitment;
+
   const [form, setForm] = useState<ApplicationFormType>({
     studentId: '',
     recruitmentId,
@@ -64,9 +66,14 @@ export default function ApplyFormSection({ recruitmentId, applicationType }: Pro
     githubUrl: '',
     applicationType,
   });
-  const [isApplySuccess, setIsApplySuccess] = useState<boolean | null>(null);
+  const [submissionState, setSubmissionState] = useState<ReturnType<
+    typeof getApplicationSubmissionState
+  > | null>(null);
+  const [hasEdited, setHasEdited] = useState(false);
+  const isClosed = recruitment.status !== '진행중' || submissionState === 'inactive';
+  const closedMessage = '현재 지원 접수 기간이 아닙니다.';
   const { applicationMutate, isPending } = useApplicationMutation({
-    setIsApplySuccess,
+    onApplyResult: setSubmissionState,
     onApplySuccess: (application) => {
       saveApplicationHistory({
         recruitmentId: application.recruitmentId,
@@ -77,6 +84,7 @@ export default function ApplyFormSection({ recruitmentId, applicationType }: Pro
   });
 
   const update = <K extends keyof ApplicationFormType>(key: K, value: ApplicationFormType[K]) => {
+    setHasEdited(true);
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -94,22 +102,29 @@ export default function ApplyFormSection({ recruitmentId, applicationType }: Pro
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isPending || isClosed) return;
     if (!isFormValid) return;
+    setSubmissionState(null);
     const trimmed = Object.fromEntries(
       Object.entries(form).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])
     ) as ApplicationFormType;
     applicationMutate({ ...trimmed, birth: formatBirth(trimmed.birth) });
   };
 
-  if (isApplySuccess === true) {
+  if (submissionState === 'submitted') {
+    const announcementDate = recruitment.announcementDate ?? '';
     return (
       <LandingSection
         className="h-auto items-stretch bg-gray-50 px-5 py-16 sm:px-10 sm:py-16 lg:px-[30%] lg:py-16"
         innerClassName="max-w-none"
       >
         <div className="text-center gap-4 flex flex-col items-center">
-          <h2 className="text-2xl font-bold text-gray-900">지원이 완료되었습니다!</h2>
-          <p className="mt-2 text-gray-600">결과는 추후 안내드리겠습니다.</p>
+          <h2 className="text-2xl font-bold text-gray-900">지원이 완료되었습니다.</h2>
+          <p className="mt-2 text-gray-600">
+            {announcementDate
+              ? `최종 결과 발표는 ${formatDate(announcementDate)}에 확인해 주세요!`
+              : '최종 결과 발표 일정이 아직 등록되지 않았습니다.'}
+          </p>
           <Link
             href="/"
             className="mt-6 inline-block rounded-lg bg-primary px-6 py-2 text-white hover:opacity-90"
@@ -121,19 +136,15 @@ export default function ApplyFormSection({ recruitmentId, applicationType }: Pro
     );
   }
 
-  if (isApplySuccess === false) {
+  if (isClosed && !hasEdited) {
     return (
       <LandingSection
         className="h-auto items-stretch bg-gray-50 px-5 py-16 sm:px-10 sm:py-16 lg:px-[30%] lg:py-16"
         innerClassName="max-w-none"
       >
-        <div className="text-center gap-4 flex flex-col items-center">
-          <h2 className="text-2xl font-bold text-gray-900">지원에 실패했습니다.</h2>
-          <p className="mt-2 text-gray-600">다시 시도해주세요.</p>
-          <Button size="small" onClick={() => setIsApplySuccess(null)}>
-            다시 시도
-          </Button>
-        </div>
+        <p className="text-gray-600" role="status">
+          {closedMessage}
+        </p>
       </LandingSection>
     );
   }
@@ -145,6 +156,21 @@ export default function ApplyFormSection({ recruitmentId, applicationType }: Pro
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-8">
         <h2 className="font-bold text-2xl">지원서 작성</h2>
+
+        {submissionState === 'inactive' && (
+          <p
+            role="alert"
+            className="fixed inset-x-4 bottom-6 z-50 mx-auto w-fit max-w-[calc(100%-2rem)] rounded-lg bg-gray-900 px-4 py-3 text-sm text-white shadow-lg"
+          >
+            접수가 마감되어 제출하지 못했습니다.
+          </p>
+        )}
+
+        {isClosed && (
+          <p className="text-gray-600" role="status">
+            {closedMessage} 작성한 내용은 이 페이지에 남아 있습니다.
+          </p>
+        )}
 
         <FormField label="학번" required>
           <Input
@@ -271,10 +297,15 @@ export default function ApplyFormSection({ recruitmentId, applicationType }: Pro
           />
         </FormField>
 
+        {submissionState === 'error' && !isClosed && (
+          <p role="alert" className="text-red-600">
+            지원에 실패했습니다. 다시 시도해 주세요.
+          </p>
+        )}
         <Button
           type="submit"
-          color={!isFormValid || isPending ? 'disabled' : 'active'}
-          disabled={!isFormValid || isPending}
+          color={isClosed || !isFormValid || isPending ? 'disabled' : 'active'}
+          disabled={isClosed || !isFormValid || isPending}
         >
           {isPending ? '제출 중...' : '제출하기'}
         </Button>

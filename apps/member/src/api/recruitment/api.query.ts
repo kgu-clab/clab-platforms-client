@@ -1,16 +1,23 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { getOpenRecruitments } from "./getOpenRecruitments";
+import { getRecentRecruitments } from "./getRecentRecruitments";
 import { getRecruitmentDetails } from "./getRecruitmentDetails";
 
 export const recruitmentKeys = {
   all: ["recruitment"] as const,
+  recent: () => [...recruitmentKeys.all, "recent"] as const,
   open: () => [...recruitmentKeys.all, "open"] as const,
   detail: (recruitmentId: number) =>
     [...recruitmentKeys.all, "detail", recruitmentId] as const,
 };
 
 export const recruitmentQueries = {
+  getRecentRecruitmentsQuery: () =>
+    queryOptions({
+      queryKey: recruitmentKeys.recent(),
+      queryFn: getRecentRecruitments,
+    }),
   getOpenRecruitmentsQuery: () =>
     queryOptions({
       queryKey: recruitmentKeys.open(),

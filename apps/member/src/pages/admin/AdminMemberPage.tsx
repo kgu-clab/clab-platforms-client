@@ -120,24 +120,44 @@ export default function AdminMemberPage() {
         : [],
     [openRecruitmentsQuery.data],
   );
+  const recentRecruitmentsQuery = useQuery({
+    ...recruitmentQueries.getRecentRecruitmentsQuery(),
+    enabled: tab === "APPLICATIONS",
+  });
+  const recentRecruitments = recentRecruitmentsQuery.data ?? [];
+  const recentIds = new Set(recentRecruitments.map(({ id }) => id));
+  const openOnlyRecruitments =
+    tab === "APPLICATIONS" && !recentRecruitmentsQuery.isPending
+      ? openRecruitments.filter(({ id }) => !recentIds.has(id))
+      : [];
   const recruitmentDetailQueries = useQueries({
-    queries: openRecruitments.map((recruitment) =>
-      recruitmentQueries.getRecruitmentDetailsQuery(recruitment.id),
+    queries: openOnlyRecruitments.map(({ id }) =>
+      recruitmentQueries.getRecruitmentDetailsQuery(id),
     ),
   });
-  const recruitments = useMemo(
-    () =>
-      recruitmentDetailQueries.flatMap((query) =>
-        query.data?.ok && query.data.data.data ? [query.data.data.data] : [],
-      ),
-    [recruitmentDetailQueries],
-  );
+  const recruitments = [
+    ...recentRecruitments,
+    ...recruitmentDetailQueries.flatMap((query) =>
+      query.data?.ok && query.data.data.data ? [query.data.data.data] : [],
+    ),
+  ];
   const isRecruitmentsPending =
-    openRecruitmentsQuery.isPending ||
-    recruitmentDetailQueries.some((query) => query.isPending);
+    tab === "APPLICATIONS" &&
+    recruitments.length === 0 &&
+    (recentRecruitmentsQuery.isPending ||
+      openRecruitmentsQuery.isPending ||
+      recruitmentDetailQueries.some((query) => query.isPending));
   const isRecruitmentsError =
-    openRecruitmentsQuery.isError ||
-    recruitmentDetailQueries.some((query) => query.isError);
+    tab === "APPLICATIONS" &&
+    (recentRecruitmentsQuery.isError ||
+      openRecruitmentsQuery.isError ||
+      openRecruitmentsQuery.data?.ok === false ||
+      recruitmentDetailQueries.some(
+        (query) =>
+          query.isError ||
+          (query.data !== undefined &&
+            (!query.data.ok || !query.data.data.data)),
+      ));
   const applicationBadgeQueries = useQueries({
     queries: openRecruitments.map((recruitment) =>
       applicationQueries.getApplicationConditionsQuery({
@@ -276,6 +296,11 @@ export default function AdminMemberPage() {
 
         {tab === "APPLICATIONS" ? (
           <Scrollable className="px-gutter py-xl">
+            {isRecruitmentsError && recruitments.length > 0 && (
+              <p role="status" className="text-14-regular mb-md text-gray-4">
+                일부 모집 공고를 불러오지 못했습니다.
+              </p>
+            )}
             <ApplicationSection
               recruitments={recruitments}
               selectedRecruitmentId={selectedRecruitmentId}
@@ -289,7 +314,7 @@ export default function AdminMemberPage() {
                 (selectedRecruitmentId !== null && applicationQuery.isPending)
               }
               isError={
-                isRecruitmentsError ||
+                (isRecruitmentsError && recruitments.length === 0) ||
                 (selectedRecruitmentId !== null && applicationQuery.isError)
               }
               isMutating={isApplicationMutating}
