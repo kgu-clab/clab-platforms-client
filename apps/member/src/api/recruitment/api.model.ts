@@ -12,7 +12,18 @@ export type RecruitmentDetailsResponseDto = {
   startDate: string;
   endDate: string;
   status: string;
+  teamIntroduction: string;
+  announcementDate: string | null;
+  processTimeline: string;
+  jobDescription: string;
+  target: string;
+  updatedAt: string;
 };
+
+export type RecruitmentWriteRequest = Omit<
+  RecruitmentDetailsResponseDto,
+  "id" | "status" | "updatedAt" | "announcementDate"
+> & { announcementDate: string };
 
 export type RecruitmentSummary = {
   id: number;

@@ -29,5 +29,7 @@ export const ROUTE = {
   ADMIN_ACTIVITY: "/admin/activity",
   ADMIN_LIBRARY: "/admin/library",
   ADMIN_REPORT: "/admin/report",
+  ADMIN_RECRUITMENT_WRITE: "/admin/member/recruitments/write",
+  ADMIN_RECRUITMENT_EDIT: "/admin/member/recruitments/:id/edit",
   ADMIN_MEMBER: "/admin/member",
 };
