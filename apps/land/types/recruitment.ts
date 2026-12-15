@@ -14,9 +14,16 @@ export interface Recruitment {
 }
 
 export interface RecruitmentDetailItem extends Recruitment {
+  announcementDate?: string | null;
   teamIntroduction: string;
   processTimeline: string;
   jobDescription: string;
+}
+
+export interface RecruitmentDetailResponse {
+  success: boolean;
+  data?: RecruitmentDetailItem | null;
+  errorMessage?: string;
 }
 
 export interface RecruitmentList {

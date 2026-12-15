@@ -1,7 +1,7 @@
 import { Chip, Section } from "@clab/design-system";
 
 import type { ApplicationResponseDto } from "@/api/application";
-import type { RecruitmentDetailsResponseDto } from "@/api/recruitment";
+import type { RecruitmentSummary } from "@/api/recruitment";
 
 import AdminListState from "./AdminListState";
 import AdminPagination from "./AdminPagination";
@@ -10,7 +10,7 @@ import ApplicationCard from "./ApplicationCard";
 export type ApplicationPassFilter = "ALL" | "PASS" | "FAIL";
 
 interface ApplicationSectionProps {
-  recruitments: RecruitmentDetailsResponseDto[];
+  recruitments: RecruitmentSummary[];
   selectedRecruitmentId: number | null;
   passFilter: ApplicationPassFilter;
   applications: ApplicationResponseDto[];
@@ -62,6 +62,7 @@ export default function ApplicationSection({
                 }
               >
                 {recruitment.title}
+                {recruitment.status === "종료" && " · 종료"}
               </Chip>
             </button>
           ))}

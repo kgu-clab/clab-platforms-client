@@ -13,3 +13,9 @@ export type RecruitmentDetailsResponseDto = {
   endDate: string;
   status: string;
 };
+
+export type RecruitmentSummary = {
+  id: number;
+  title: string;
+  status: string;
+};
