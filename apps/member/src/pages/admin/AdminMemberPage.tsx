@@ -27,6 +27,7 @@ import {
   RoleSelectModal,
 } from "@/components/admin";
 import type { ApplicationPassFilter } from "@/components/admin/ApplicationSection";
+import RecruitmentSection from "@/components/admin/RecruitmentSection";
 import { ConfirmModal } from "@/components/common";
 
 import { applicationKeys, applicationQueries } from "@/api/application";
@@ -296,13 +297,22 @@ export default function AdminMemberPage() {
 
         {tab === "APPLICATIONS" ? (
           <Scrollable className="px-gutter py-xl">
-            {isRecruitmentsError && recruitments.length > 0 && (
-              <p role="status" className="text-14-regular mb-md text-gray-4">
-                일부 모집 공고를 불러오지 못했습니다.
-              </p>
-            )}
-            <ApplicationSection
+            <RecruitmentSection
               recruitments={recruitments}
+              selectedId={selectedRecruitmentId}
+              isPending={isRecruitmentsPending}
+              isError={isRecruitmentsError}
+              onSelect={(id) => {
+                setSelectedRecruitmentId(id);
+                setApplicationPage(0);
+              }}
+              onDeleted={(id) => {
+                setSelectedRecruitmentId((selected) =>
+                  selected === id ? null : selected,
+                );
+              }}
+            />
+            <ApplicationSection
               selectedRecruitmentId={selectedRecruitmentId}
               passFilter={applicationPassFilter}
               applications={applications}
@@ -310,18 +320,16 @@ export default function AdminMemberPage() {
               currentPage={applicationPage}
               totalPages={applicationPageData?.totalPages ?? 0}
               isPending={
-                isRecruitmentsPending ||
-                (selectedRecruitmentId !== null && applicationQuery.isPending)
+                selectedRecruitmentId === null
+                  ? isRecruitmentsPending
+                  : applicationQuery.isPending
               }
               isError={
-                (isRecruitmentsError && recruitments.length === 0) ||
-                (selectedRecruitmentId !== null && applicationQuery.isError)
+                selectedRecruitmentId === null
+                  ? isRecruitmentsError && recruitments.length === 0
+                  : applicationQuery.isError
               }
               isMutating={isApplicationMutating}
-              onSelectRecruitment={(id) => {
-                setSelectedRecruitmentId(id);
-                setApplicationPage(0);
-              }}
               onSelectPassFilter={(filter) => {
                 setApplicationPassFilter(filter);
                 setApplicationPage(0);

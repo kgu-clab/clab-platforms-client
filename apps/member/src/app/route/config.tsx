@@ -130,6 +130,22 @@ const supportRoutes = [
 ];
 
 const adminRoutes = [
+  ...[ROUTE.ADMIN_RECRUITMENT_WRITE, ROUTE.ADMIN_RECRUITMENT_EDIT].map(
+    (path) => ({
+      path,
+      lazy: async () => {
+        const { default: AdminRecruitmentWritePage } =
+          await import("@/pages/admin/AdminRecruitmentWritePage");
+        return {
+          element: (
+            <AdminGuard>
+              <AdminRecruitmentWritePage />
+            </AdminGuard>
+          ),
+        };
+      },
+    }),
+  ),
   {
     path: ROUTE.ADMIN,
     element: (
